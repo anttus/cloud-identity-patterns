@@ -41,10 +41,11 @@ src/
     comparisons/   one JSON file per side-by-side comparison
     index.ts       loads + validates everything at build time; throws on bad data
   components/    React views: Sidebar, Home, GraphView (+ RoutedEdge, IdentityNodeView),
-                 ComparisonView, DetailsPanel, PanelToggle, ResizeHandle, SectionIcon
+                 ComparisonView, DetailsPanel, PanelToggle, ResizeHandle, SectionIcon, ThemeToggle
   App.tsx        routing, panel state (collapse + width), view resolution
-  styles.css     all styles; colour tokens on :root with dark-mode overrides
+  styles.css     all styles; colour tokens on :root as light-dark(<light>, <dark>)
 public/favicon.svg   logo (also used in README and the sidebar header)
+public/theme-init.js applies the saved theme before the app renders (no flash)
 vite.config.ts       React plugin + third-party license file generator
 nginx.conf           CSP and security headers, /healthz, SPA fallback
 ```
@@ -109,9 +110,9 @@ Both `npm test` and the build (the catalog loads at build time) fail if:
 - **Domain logic stays in `src/domain/`**, pure and unit-tested. Components only render.
 - **The URL hash is the only routing state:** `#/` home, `#/pattern/<id>`, `#/compare/<id>`. Unknown or malformed hashes fall back to home. Don't add a router library.
 - **Trust boundary:** all content goes through the Zod parsers in `parse.ts`, including future user imports. Validate there, not in components.
-- **Styling:** plain CSS in `styles.css`. Use the colour tokens (`--fg`, `--bg`, `--accent`, `--c-*`); every new colour needs a dark-mode value. Prefer class selectors; Biome's `noDescendingSpecificity` warns when a later selector is less specific than an earlier one with the same ending.
+- **Styling:** plain CSS in `styles.css`. Use the colour tokens (`--fg`, `--bg`, `--accent`, `--c-*`). Every new token is written as `light-dark(<light>, <dark>)`; the theme toggle only sets `data-theme` on `<html>`, which pins `color-scheme`, and no selector should check the theme itself. Prefer class selectors; Biome's `noDescendingSpecificity` warns when a later selector is less specific than an earlier one with the same ending.
 - **Accessibility:** real `<button>`/`<a>` elements, visible `:focus-visible` styles, `aria-*` on custom controls (see `PanelToggle`, `ResizeHandle`), and `prefers-reduced-motion` respected.
-- **UI preferences** (panel open/closed, widths) live in `localStorage` under the `cip.` prefix, always wrapped in try/catch, and are never required for the app to work.
+- **UI preferences** (panel open/closed, widths, theme) live in `localStorage` under the `cip.` prefix, always wrapped in try/catch, and are never required for the app to work.
 - **Formatting and linting:** Biome with the recommended preset. Keep it at zero warnings.
 
 ## Gotchas (learned the hard way)
@@ -120,6 +121,7 @@ Both `npm test` and the build (the catalog loads at build time) fail if:
 - **React Flow needs handles** on nodes to draw edges. They're invisible and inert (`.id-handle`), and the graph is read-only (no dragging, connecting or reconnecting). Don't remove them.
 - **Diagram sizing:** nodes have a fixed size (`NODE_WIDTH`/`NODE_HEIGHT` in `layout.ts`) passed to both ELK and React Flow, so `fitView` works before the DOM is measured. When the canvas size changes (panel toggled or resized), the diagrams are re-keyed to re-fit, once per change, not on every drag frame.
 - **Edge labels** are placed by `placeLabels` (`labels.ts`) on the edge's own route, avoiding nodes and other labels. Don't switch back to ELK's label placement: it spreads diagrams out and moves labels off their lines.
+- **Theme without a flash:** the saved theme (`cip.theme`) is applied by `public/theme-init.js`, a classic script in `<head>`, because the CSP blocks inline scripts. Keep its key and values in sync with `src/domain/theme.ts`. React Flow's colours come from `--xy-*` variables mapped to the tokens on `:root`; don't set its `colorMode` prop.
 - **Static asset paths:** files in `public/` are referenced as `/favicon.svg`. If the app is ever served under a sub-path, set `base: "./"` in `vite.config.ts` and use `import.meta.env.BASE_URL` in JSX.
 - **License file:** the minifier strips license comments, so `vite.config.ts` writes `dist/THIRD-PARTY-LICENSES.txt` from the packages actually in the bundle. elkjs is used under EPL-2.0 (dual-licensed with GPL-3.0). Keep the README's third-party section in sync with new runtime dependencies.
 

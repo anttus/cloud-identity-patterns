@@ -11,6 +11,7 @@ import {
 import { HOME_HASH, type View } from "../domain/routing";
 import type { Comparison, Pattern, Provider } from "../domain/schema";
 import { SectionIcon, topicIcon } from "./SectionIcon";
+import { ThemeToggle } from "./ThemeToggle";
 
 const providerOrder: Provider[] = ["azure", "aws", "gcp", "kubernetes", "generic"];
 
@@ -123,24 +124,27 @@ export const Sidebar = ({
         <label htmlFor="nav-search-input" className="visually-hidden">
           Filter patterns and comparisons
         </label>
-        <input
-          ref={searchRef}
-          id="nav-search-input"
-          type="search"
-          placeholder="Filter…"
-          title="Filter patterns and comparisons (press / to jump here)"
-          aria-keyshortcuts="/"
-          autoComplete="off"
-          spellCheck={false}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              setQuery("");
-              e.currentTarget.blur();
-            }
-          }}
-        />
+        <div className="nav-search-row">
+          <input
+            ref={searchRef}
+            id="nav-search-input"
+            type="search"
+            placeholder="Filter…"
+            title="Filter patterns and comparisons (press / to jump here)"
+            aria-keyshortcuts="/"
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setQuery("");
+                e.currentTarget.blur();
+              }
+            }}
+          />
+          <ThemeToggle />
+        </div>
         <p className={filtering ? "nav-search-status" : "visually-hidden"} role="status">
           {filtering
             ? resultCount === 0
