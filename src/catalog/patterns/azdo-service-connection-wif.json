@@ -1,0 +1,129 @@
+{
+  "id": "azdo-service-connection-wif",
+  "provider": "azure",
+  "title": "Azure DevOps service connection (workload identity federation)",
+  "summary": "An Azure Resource Manager service connection signs in to Entra ID with a short-lived token instead of a stored secret. The federated credential trusts one service connection, and Azure DevOps decides which pipelines may use it.",
+  "notes": [
+    "When a job uses the service connection, it gets a token for that connection, and Entra ID swaps it for an access token by matching the issuer, subject and audience on the federated credential. No secret is stored in Azure DevOps or in Azure.",
+    "New connections use the Microsoft Entra issuer (login.microsoftonline.com/<tenant>/v2.0) with a subject ending in /sc/<organization id>/<connection id>. Older ones use the Azure DevOps issuer (vstoken.dev.azure.com) with an sc://<org>/<project>/<connection> subject; that issuer is retired on 1 July 2027, so convert them.",
+    "Unlike GitHub's subject, this one names the service connection, not a branch or environment. The real gate is in Azure DevOps: authorize specific pipelines on the connection and add approvals and checks, such as branch control, so only reviewed code on main can deploy.",
+    "The identity can be an app registration or a user-assigned managed identity (shown). A managed identity is handy when you can't create app registrations, and it lives in a resource group next to what it deploys.",
+    "Use one connection and identity per environment, each with a role only on its own scope. A production connection should never be shared with test pipelines."
+  ],
+  "docs": [
+    {
+      "title": "Set a Resource Manager workload identity service connection",
+      "url": "https://learn.microsoft.com/azure/devops/pipelines/release/configure-workload-identity"
+    },
+    {
+      "title": "Use an Azure Resource Manager service connection",
+      "url": "https://learn.microsoft.com/azure/devops/pipelines/library/connect-to-azure"
+    },
+    {
+      "title": "Convert service connections to the Microsoft Entra issuer",
+      "url": "https://learn.microsoft.com/azure/devops/pipelines/release/convert-service-connections"
+    },
+    {
+      "title": "Define approvals and checks",
+      "url": "https://learn.microsoft.com/azure/devops/pipelines/process/approvals"
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "pipeline",
+        "kind": "workload",
+        "label": "deploy-app (stage: prod)",
+        "description": "A YAML pipeline whose AzureCLI@2 task sets azureSubscription: sc-app-prod."
+      },
+      {
+        "id": "sc",
+        "kind": "roleBinding",
+        "label": "Service connection: sc-app-prod",
+        "properties": {
+          "type": "Azure Resource Manager",
+          "credential": "Workload identity federation",
+          "pipeline permissions": "deploy-app only",
+          "checks": "approval + branch control (main)"
+        }
+      },
+      {
+        "id": "issuer",
+        "kind": "externalIssuer",
+        "label": "Entra issuer for Azure DevOps",
+        "properties": {
+          "issuer": "https://login.microsoftonline.com/<tenant>/v2.0"
+        }
+      },
+      {
+        "id": "fic",
+        "kind": "federatedCredential",
+        "label": "FIC: sc-app-prod",
+        "properties": {
+          "subject": "<Entra prefix>/sc/<org id>/<connection id>",
+          "audience": "api://AzureADTokenExchange"
+        }
+      },
+      {
+        "id": "uami",
+        "kind": "userAssignedIdentity",
+        "label": "id-ado-app-prod"
+      },
+      {
+        "id": "rg",
+        "kind": "scope",
+        "label": "rg-app-prod",
+        "properties": {
+          "type": "resourceGroup"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "kind": "subjectOf",
+        "source": "pipeline",
+        "target": "sc",
+        "label": "authorized pipeline"
+      },
+      {
+        "id": "e2",
+        "kind": "federatesWith",
+        "source": "issuer",
+        "target": "fic",
+        "label": "issues token"
+      },
+      {
+        "id": "e3",
+        "kind": "subjectOf",
+        "source": "sc",
+        "target": "fic",
+        "label": "subject match"
+      },
+      {
+        "id": "e4",
+        "kind": "attachedTo",
+        "source": "fic",
+        "target": "uami",
+        "label": "configured on"
+      },
+      {
+        "id": "e5",
+        "kind": "runsAs",
+        "source": "sc",
+        "target": "uami",
+        "label": "signs in as"
+      },
+      {
+        "id": "e6",
+        "kind": "hasRoleAssignment",
+        "source": "uami",
+        "target": "rg",
+        "label": "Contributor",
+        "properties": {
+          "role": "Contributor"
+        }
+      }
+    ]
+  }
+}

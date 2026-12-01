@@ -1,0 +1,115 @@
+{
+  "id": "warn-azdo-agent-managed-identity",
+  "type": "warning",
+  "provider": "azure",
+  "fixedBy": "azdo-service-connection-wif",
+  "title": "Service connection using the agent's managed identity",
+  "summary": "The service connection uses the managed identity of a self-hosted agent VM. The identity belongs to the machine, so any job that runs on that agent can get its tokens, whatever the service connection's permissions and checks say.",
+  "notes": [
+    "With \"Managed identity (agent-assigned)\", the job asks the VM's local metadata endpoint for a token. Microsoft lists this option only for backward compatibility and edge cases.",
+    "Pipeline permissions and approvals on the service connection only control who may name the connection. A script in any pipeline that runs on the same agent pool can run az login --identity and get the same access without it.",
+    "The agent also keeps state between jobs (work folders, caches, tools), so one compromised job can affect later ones that run with the same identity.",
+    "Fix: use a workload identity federation service connection, with an identity per environment, and keep the agent VM without a managed identity or with one that has no role on the deployment scope. If you need agents inside your network, Managed DevOps Pools or a VM scale set pool still work with federation."
+  ],
+  "docs": [
+    {
+      "title": "Azure Resource Manager service connection special cases",
+      "url": "https://learn.microsoft.com/azure/devops/pipelines/library/azure-resource-manager-alternate-approaches"
+    },
+    {
+      "title": "Use managed identities on a VM to acquire an access token",
+      "url": "https://learn.microsoft.com/entra/identity/managed-identities-azure-resources/how-to-use-vm-token"
+    },
+    {
+      "title": "Set a Resource Manager workload identity service connection",
+      "url": "https://learn.microsoft.com/azure/devops/pipelines/release/configure-workload-identity"
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "deploy",
+        "kind": "workload",
+        "label": "deploy-app (stage: prod)"
+      },
+      {
+        "id": "other",
+        "kind": "workload",
+        "label": "Any job on the same pool",
+        "description": "For example a feature-branch build that runs az login --identity."
+      },
+      {
+        "id": "sc",
+        "kind": "roleBinding",
+        "label": "Service connection: sc-vm-mi",
+        "properties": {
+          "credential": "Managed identity (agent-assigned)",
+          "checks": "approval"
+        }
+      },
+      {
+        "id": "agent",
+        "kind": "workload",
+        "label": "Self-hosted agent VM",
+        "properties": {
+          "pool": "linux-selfhosted"
+        }
+      },
+      {
+        "id": "mi",
+        "kind": "systemAssignedIdentity",
+        "label": "vm-ado-agent01 (MI)",
+        "warning": "Any process on the VM can get this identity's tokens from the metadata endpoint."
+      },
+      {
+        "id": "rg",
+        "kind": "scope",
+        "label": "rg-app-prod",
+        "properties": {
+          "type": "resourceGroup"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "kind": "subjectOf",
+        "source": "deploy",
+        "target": "sc",
+        "label": "authorized + approved"
+      },
+      {
+        "id": "e2",
+        "kind": "uses",
+        "source": "sc",
+        "target": "agent",
+        "label": "use the agent's identity"
+      },
+      {
+        "id": "e3",
+        "kind": "uses",
+        "source": "other",
+        "target": "agent",
+        "label": "runs on",
+        "warning": "No service connection, no approval: the job still gets the identity."
+      },
+      {
+        "id": "e4",
+        "kind": "runsAs",
+        "source": "agent",
+        "target": "mi",
+        "label": "IMDS token"
+      },
+      {
+        "id": "e5",
+        "kind": "hasRoleAssignment",
+        "source": "mi",
+        "target": "rg",
+        "label": "Contributor",
+        "properties": {
+          "role": "Contributor"
+        }
+      }
+    ]
+  }
+}

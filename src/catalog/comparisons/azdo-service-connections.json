@@ -1,0 +1,61 @@
+{
+  "id": "azdo-service-connections",
+  "title": "Azure DevOps service connections: federation vs secret vs agent identity",
+  "topic": "CI/CD",
+  "summary": "An Azure Resource Manager service connection can prove its identity in three ways. Only workload identity federation stores no secret and keeps the identity tied to the connection, where pipeline permissions and checks apply.",
+  "patterns": [
+    "azdo-service-connection-wif",
+    "warn-azdo-secret-service-connection",
+    "warn-azdo-agent-managed-identity"
+  ],
+  "dimensions": [
+    {
+      "label": "Credential",
+      "values": [
+        "Short-lived token from the Entra issuer, exchanged via a federated credential",
+        "Client secret stored in the service connection",
+        "The agent VM's managed identity, read from the metadata endpoint"
+      ]
+    },
+    {
+      "label": "Identity",
+      "values": [
+        "App registration or user-assigned managed identity",
+        "App registration (service principal)",
+        "System- or user-assigned identity on the agent VM"
+      ]
+    },
+    {
+      "label": "Who can get a token",
+      "values": [
+        "Jobs that pass the connection's pipeline permissions and checks",
+        "Those jobs, plus anyone the secret leaks to",
+        "Any job or process on the agent, with or without the connection"
+      ]
+    },
+    {
+      "label": "Rotation",
+      "values": ["None needed", "Manual; deployments break when it expires", "None needed"]
+    },
+    {
+      "label": "Agents",
+      "values": [
+        "Microsoft-hosted or self-hosted",
+        "Microsoft-hosted or self-hosted",
+        "Self-hosted on an Azure VM only"
+      ]
+    },
+    {
+      "label": "Microsoft's guidance",
+      "values": [
+        "Recommended",
+        "Not recommended; convert to federation",
+        "Backward compatibility and edge cases only"
+      ]
+    }
+  ],
+  "notes": [
+    "Whatever the credential, the access controls live on the service connection: authorize single pipelines, not all of them, and add approvals and branch control for production.",
+    "Compared with GitHub Actions, the federated subject is coarser: it names the service connection, not the branch or environment. Branch and environment rules therefore belong in Azure DevOps checks, not in the federated credential."
+  ]
+}
